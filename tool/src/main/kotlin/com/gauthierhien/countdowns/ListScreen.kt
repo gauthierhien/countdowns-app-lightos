@@ -59,7 +59,7 @@ class ListScreen(sealedActivity: SealedLightActivity) :
         val upcoming = CountdownOrdering.upcoming(items, now)
         val past = CountdownOrdering.past(items, now).reversed() // oldest first
 
-        DrippinScaffold {
+        CountdownsScaffold {
             LightTopBar(
                 center = LightTopBarCenter.Text("Countdowns"),
                 rightButton = LightBarButton.LightIcon(
@@ -90,7 +90,7 @@ class ListScreen(sealedActivity: SealedLightActivity) :
             }
             val density = LocalDensity.current
 
-            DrippinScrollView(
+            CountdownsScrollView(
                 modifier = Modifier
                     .weight(1f)
                     .onSizeChanged { viewportHeight = it.height }

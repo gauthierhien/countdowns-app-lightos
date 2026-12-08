@@ -115,15 +115,15 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
         val draft by viewModel.draft.collectAsState()
         val confirmingDelete by viewModel.confirmingDelete.collectAsState()
 
-        DrippinScaffold {
+        CountdownsScaffold {
             if (confirmingDelete) {
                 DeleteConfirmation()
-                return@DrippinScaffold
+                return@CountdownsScaffold
             }
 
             LightTopBar(center = LightTopBarCenter.Text(if (viewModel.isNew) "Add Countdown" else "Edit Countdown"))
 
-            DrippinScrollView(Modifier.weight(1f)) {
+            CountdownsScrollView(Modifier.weight(1f)) {
                 Column(verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp())) {
                     LightTextField(
                         label = "",

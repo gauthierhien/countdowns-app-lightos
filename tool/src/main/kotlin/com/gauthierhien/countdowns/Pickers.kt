@@ -89,7 +89,7 @@ class DatePickerScreen(sealedActivity: SealedLightActivity, private val initial:
     override fun Content() {
         val month by viewModel.month.collectAsState()
         val today = LocalDate.now()
-        DrippinScaffold {
+        CountdownsScaffold {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -182,7 +182,7 @@ class TimePickerScreen(sealedActivity: SealedLightActivity, private val title: S
     override fun Content() {
         val entry by viewModel.entry.collectAsState()
 
-        DrippinScaffold {
+        CountdownsScaffold {
             LightTopBar(center = LightTopBarCenter.Text(title))
             LightText(
                 text = entry.display(),
@@ -251,9 +251,9 @@ class RepeatPickerScreen(sealedActivity: SealedLightActivity, private val curren
 
     @Composable
     override fun Content() {
-        DrippinScaffold {
+        CountdownsScaffold {
             LightTopBar(center = LightTopBarCenter.Text("Repeat"))
-            DrippinScrollView(Modifier.weight(1f)) {
+            CountdownsScrollView(Modifier.weight(1f)) {
                 Repeat.entries.forEach { option ->
                     LightText(
                         text = option.label,

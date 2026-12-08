@@ -1,4 +1,4 @@
-# Drippin for LightOS
+# Countdowns for LightOS
 
 Countdowns for the Light Phone III, in LightOS's black and white typography.
 
