@@ -129,4 +129,16 @@ object RemainingFormatter {
         else "${date(countdown.localDateTime.toLocalDate())}, ${time(countdown.localDateTime)}"
 
     private fun plural(n: Long, one: String, many: String) = if (n == 1L) one else many
+
+    /** Short unit names, as on watchOS, for labels that do not fit under their figures. */
+    fun shortUnit(name: String): String = SHORT_UNITS[name] ?: name
+
+    private val SHORT_UNITS = mapOf(
+        "year" to "yr", "years" to "yrs",
+        "month" to "mo", "months" to "mos",
+        "week" to "wk", "weeks" to "wks",
+        "day" to "day", "days" to "days",
+        "hour" to "hr", "hours" to "hrs",
+        "minute" to "min", "minutes" to "min",
+    )
 }

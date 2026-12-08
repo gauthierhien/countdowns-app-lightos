@@ -32,6 +32,12 @@ import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import java.time.LocalDateTime
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.width
+import com.thelightphone.sdk.ui.designVerticalPxToSp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -186,7 +192,11 @@ private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
     }
 }
 
-/** Two value/unit columns, as in the iPhone list ("02 weeks 03 days"), each aligned to its end. */
+/**
+ * Two value/unit columns, as in the iPhone list ("02 weeks 03 days"), each aligned to its end.
+ * With [uniformColumns], every column is as wide as two figures, so values line up from row to
+ * row; a unit name wider than that falls back to its short form ("hrs", "min").
+ */
 @Composable
 fun UnitPairs(
     units: List<Pair<String, String>>,
@@ -195,15 +205,50 @@ fun UnitPairs(
     gap: Float,
     alignment: Alignment.Horizontal = Alignment.End,
     lighten: Boolean = false,
+    uniformColumns: Boolean = false,
 ) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val figureStyle = LightThemeTokens.typography.title.copy(
+        fontSize = valueSp.designVerticalPxToSp(),
+        fontFeatureSettings = "tnum",
+    )
+    val labelStyle = screenStyle(unitVariant)
     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(gap.gridUnitsAsDp())) {
         units.forEach { (value, unit) ->
-            Column(horizontalAlignment = alignment) {
+            var columnModifier: Modifier = Modifier
+            var label = unit
+            if (uniformColumns) {
+                val widthPx = maxOf(
+                    measurer.measure("00", figureStyle).size.width,
+                    measurer.measure(value, figureStyle).size.width,
+                )
+                if (measurer.measure(unit, labelStyle).size.width > widthPx) label = RemainingFormatter.shortUnit(unit)
+                columnModifier = Modifier.width(with(density) { widthPx.toDp() })
+            }
+            Column(columnModifier, horizontalAlignment = alignment) {
                 BigNumber(value, valueSp, align = TextAlign.End, lighten = lighten)
-                LightText(text = unit, variant = unitVariant, align = TextAlign.End, lighten = lighten)
+                LightText(text = label, variant = unitVariant, align = TextAlign.End, lighten = lighten, maxLines = 1)
             }
         }
     }
+}
+
+/** A text variant's style at the size LightText draws it (sizes are scaled to the screen). */
+@Composable
+private fun screenStyle(variant: LightTextVariant): TextStyle {
+    val t = LightThemeTokens.typography
+    val base = when (variant) {
+        LightTextVariant.Subheading -> t.subheading
+        LightTextVariant.Copy -> t.copy
+        LightTextVariant.Detail -> t.detail
+        else -> t.fine
+    }
+    return base.copy(
+        fontSize = base.fontSize.value.designVerticalPxToSp(),
+        letterSpacing = if (base.letterSpacing == TextUnit.Unspecified) base.letterSpacing else base.letterSpacing.value.designVerticalPxToSp(),
+        lineHeight = if (base.lineHeight == TextUnit.Unspecified) base.lineHeight else base.lineHeight.value.designVerticalPxToSp(),
+    )
 }
 
 /**
