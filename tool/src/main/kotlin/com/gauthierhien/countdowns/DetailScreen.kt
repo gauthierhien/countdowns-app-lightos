@@ -71,16 +71,12 @@ fun rememberMinuteClock(): LocalDateTime {
 fun DrippinScaffold(content: @Composable ColumnScope.() -> Unit) {
     val themeColors by LightThemeController.colors.collectAsState()
     LightTheme(colors = themeColors) {
-        if (isSideways()) {
-            Nightstand()
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(LightThemeTokens.colors.background),
-                content = content,
-            )
-        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LightThemeTokens.colors.background),
+            content = content,
+        )
     }
 }
 
@@ -145,6 +141,11 @@ class DetailScreen(sealedActivity: SealedLightActivity) :
                             contentDescription = "Previous countdown",
                             enabled = previous != null,
                             onClick = { viewModel.select(previous?.id) },
+                        ),
+                        LightBarButton.LightIcon(
+                            icon = LightIcons.ROTATE,
+                            contentDescription = "Nightstand mode",
+                            onClick = { navigateTo({ NightstandScreen(it, current.id) }) },
                         ),
                         LightBarButton.LightIcon(
                             icon = LightIcons.ARROW_RIGHT,
@@ -227,10 +228,10 @@ private const val SCROLL_MARGIN_UNITS = 1.3f
 
 /** Title-style figures (LightOS light weight) at any size, through a local typography override. */
 @Composable
-fun BigNumber(text: String, sizeSp: Float, align: TextAlign = TextAlign.Center, lighten: Boolean = false) {
+fun BigNumber(text: String, sizeSp: Float, align: TextAlign = TextAlign.Center, lighten: Boolean = false, lineHeight: Float = 1.1f) {
     val typography = LightThemeTokens.typography
     val scaled = typography.copy(
-        title = typography.title.copy(fontSize = sizeSp.sp, lineHeight = (sizeSp * 1.1f).sp),
+        title = typography.title.copy(fontSize = sizeSp.sp, lineHeight = (sizeSp * lineHeight).sp),
     )
     LightTheme(colors = LightThemeTokens.colors, typography = scaled) {
         LightText(text = text, variant = LightTextVariant.Title, monospace = true, align = align, maxLines = 1, lighten = lighten)
