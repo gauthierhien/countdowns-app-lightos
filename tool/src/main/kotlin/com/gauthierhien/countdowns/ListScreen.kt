@@ -130,7 +130,7 @@ class ListScreen(sealedActivity: SealedLightActivity) :
             if (units.isEmpty()) {
                 LightText(text = if (countdown.allDay) "Today" else "Now", variant = LightTextVariant.Copy)
             }
-            UnitPairs(units, LIST_VALUE_SP, LightTextVariant.Fine, gap = 1f, lighten = isPast)
+            UnitPairs(units, LIST_VALUE_SP, LightTextVariant.Fine, gap = 1f, lighten = isPast, uniformColumns = true)
         }
     }
 }
