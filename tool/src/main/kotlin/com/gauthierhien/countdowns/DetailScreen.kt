@@ -3,6 +3,7 @@ package com.gauthierhien.countdowns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -169,6 +170,16 @@ class DetailScreen(sealedActivity: SealedLightActivity) :
 @Composable
 private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
     val units = RemainingFormatter.twoUnits(countdown, now)
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+    // Figures as large as the width allows, measured, but never more than a share of the height.
+    val figureSize = fittedFigureSize(
+        values = units.map { it.first },
+        widthPx = constraints.maxWidth.toFloat(),
+        heightPx = constraints.maxHeight * DETAIL_FIGURE_HEIGHT_SHARE,
+    )
+    val density = LocalDensity.current
+    // The gap between the two columns grows with the figures (a quarter of their size).
+    val gapUnits = with(density) { figureSize.designVerticalPxToSp().toPx() / 1f.gridUnitsAsDp().toPx() } * FIGURE_GAP_EM
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(0.5f.gridUnitsAsDp()),
@@ -177,7 +188,7 @@ private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
         if (units.isEmpty()) {
             LightText(text = if (countdown.allDay) "Today" else "Now", variant = LightTextVariant.Title, align = TextAlign.Center)
         } else {
-            UnitPairs(units, 115f, LightTextVariant.Subheading, gap = 2f, alignment = Alignment.CenterHorizontally)
+            UnitPairs(units, figureSize, LightTextVariant.Subheading, gap = gapUnits, alignment = Alignment.CenterHorizontally)
         }
         if (units.isNotEmpty() && CountdownOrdering.isPast(countdown, now)) {
             LightText(text = "ago", variant = LightTextVariant.Subheading, lighten = true, align = TextAlign.Center)
@@ -190,7 +201,27 @@ private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
             modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
         )
     }
+    }
 }
+
+/**
+ * Figure size, in design units like the theme, so [values] side by side fill [widthPx]
+ * (with a gap of [FIGURE_GAP_EM] between them) without going over [heightPx].
+ */
+@Composable
+fun fittedFigureSize(values: List<String>, widthPx: Float, heightPx: Float): Float {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val pxPerUnit = with(density) { 100f.designVerticalPxToSp().toPx() } / 100f
+    val style = LightThemeTokens.typography.title.copy(fontSize = 100f.designVerticalPxToSp(), fontFeatureSettings = "tnum")
+    if (values.isEmpty()) return 115f
+    val em = values.sumOf { measurer.measure(it, style).size.width.toDouble() }.toFloat() / (100f * pxPerUnit) +
+        (values.size - 1) * FIGURE_GAP_EM
+    return minOf(widthPx * 0.92f / em, heightPx / 1.1f) / pxPerUnit
+}
+
+private const val FIGURE_GAP_EM = 0.3f
+private const val DETAIL_FIGURE_HEIGHT_SHARE = 0.45f
 
 /**
  * Two value/unit columns, as in the iPhone list ("02 weeks 03 days"), each aligned to its end.
