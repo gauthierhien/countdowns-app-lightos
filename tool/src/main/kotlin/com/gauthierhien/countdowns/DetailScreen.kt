@@ -1,0 +1,180 @@
+package com.gauthierhien.countdowns
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import com.thelightphone.sdk.InitialScreen
+import com.thelightphone.sdk.LightScreen
+import com.thelightphone.sdk.LightViewModel
+import com.thelightphone.sdk.SealedLightActivity
+import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightIcons
+import com.thelightphone.sdk.ui.LightText
+import com.thelightphone.sdk.ui.LightTextVariant
+import com.thelightphone.sdk.ui.LightTheme
+import com.thelightphone.sdk.ui.LightThemeController
+import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.LightTopBar
+import com.thelightphone.sdk.ui.LightTopBarCenter
+import com.thelightphone.sdk.ui.gridUnitsAsDp
+import java.time.LocalDateTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class DetailViewModel(val store: CountdownStore) : LightViewModel<Unit>() {
+    private val _selectedId = MutableStateFlow(CountdownOrdering.next(store.countdowns.value, LocalDateTime.now())?.id)
+    val selectedId: StateFlow<String?> = _selectedId.asStateFlow()
+
+    fun select(id: String?) {
+        _selectedId.value = id
+    }
+
+    /** The countdown on screen: the selected one, or the next one if it was deleted. */
+    fun current(items: List<Countdown>, now: LocalDateTime): Countdown? =
+        items.firstOrNull { it.id == _selectedId.value } ?: CountdownOrdering.next(items, now)
+
+    fun neighbour(items: List<Countdown>, current: Countdown, step: Int): Countdown? {
+        val sorted = CountdownOrdering.chronological(items)
+        return sorted.getOrNull(sorted.indexOfFirst { it.id == current.id } + step)
+    }
+}
+
+/** The current local time, refreshed on each new minute. */
+@Composable
+fun rememberMinuteClock(): LocalDateTime {
+    val now by produceState(LocalDateTime.now()) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+            value = LocalDateTime.now()
+        }
+    }
+    return now
+}
+
+@Composable
+fun DrippinScaffold(content: @Composable ColumnScope.() -> Unit) {
+    val themeColors by LightThemeController.colors.collectAsState()
+    LightTheme(colors = themeColors) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(LightThemeTokens.colors.background),
+            content = content,
+        )
+    }
+}
+
+@InitialScreen
+class DetailScreen(sealedActivity: SealedLightActivity) :
+    LightScreen<Unit, DetailViewModel>(sealedActivity) {
+
+    override val viewModelClass = DetailViewModel::class.java
+    override fun createViewModel() = DetailViewModel(CountdownStore.get(lightContext.fileShare))
+
+    private fun openList() = navigateTo(::ListScreen) { id -> viewModel.select(id) }
+
+    private fun openEditor(id: String?) =
+        navigateTo({ EditScreen(it, id) }) { savedId -> if (savedId != null) viewModel.select(savedId) }
+
+    @Composable
+    override fun Content() {
+        val items by viewModel.store.countdowns.collectAsState()
+        viewModel.selectedId.collectAsState().value
+        val now = rememberMinuteClock()
+        val current = viewModel.current(items, now)
+
+        DrippinScaffold {
+            LightTopBar(
+                leftButton = LightBarButton.LightIcon(icon = LightIcons.LIST, onClick = ::openList),
+                center = null,
+                rightButton = current?.let {
+                    LightBarButton.LightIcon(icon = LightIcons.PENCIL, onClick = { openEditor(it.id) })
+                },
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 1f.gridUnitsAsDp()),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (current == null) {
+                    LightText(
+                        text = "No countdowns yet",
+                        variant = LightTextVariant.Copy,
+                        lighten = true,
+                        align = TextAlign.Center,
+                    )
+                } else {
+                    CountdownBody(current, now)
+                }
+            }
+
+            if (current == null) {
+                LightBottomBar(
+                    items = listOf(LightBarButton.LightIcon(icon = LightIcons.ADD, onClick = { openEditor(null) })),
+                )
+            } else {
+                val previous = viewModel.neighbour(items, current, -1)
+                val next = viewModel.neighbour(items, current, +1)
+                LightBottomBar(
+                    items = listOf(
+                        LightBarButton.LightIcon(
+                            icon = LightIcons.BACK,
+                            contentDescription = "Previous countdown",
+                            enabled = previous != null,
+                            onClick = { viewModel.select(previous?.id) },
+                        ),
+                        LightBarButton.LightIcon(
+                            icon = LightIcons.ARROW_RIGHT,
+                            contentDescription = "Next countdown",
+                            enabled = next != null,
+                            onClick = { viewModel.select(next?.id) },
+                        ),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
+    val remaining = RemainingFormatter.remaining(countdown, now)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(0.5f.gridUnitsAsDp()),
+    ) {
+        LightText(text = countdown.title, variant = LightTextVariant.Heading, align = TextAlign.Center)
+        LightText(text = remaining.value, variant = LightTextVariant.Title, align = TextAlign.Center, monospace = true)
+        if (remaining.unit.isNotEmpty()) {
+            LightText(text = remaining.unit, variant = LightTextVariant.Subheading, align = TextAlign.Center)
+        }
+        remaining.detail?.let {
+            LightText(text = it, variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
+        }
+        LightText(
+            text = RemainingFormatter.when_(countdown),
+            variant = LightTextVariant.Detail,
+            lighten = true,
+            align = TextAlign.Center,
+            modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
+        )
+    }
+}
