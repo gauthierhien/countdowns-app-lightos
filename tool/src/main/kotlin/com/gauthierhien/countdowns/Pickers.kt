@@ -239,3 +239,36 @@ class TimePickerScreen(sealedActivity: SealedLightActivity, private val title: S
         const val ERASE = -1
     }
 }
+
+class RepeatPickerViewModel : LightViewModel<Repeat?>()
+
+/** Repeat choices as a plain list; the current one is underlined, like the chosen day. */
+class RepeatPickerScreen(sealedActivity: SealedLightActivity, private val current: Repeat) :
+    LightScreen<Repeat?, RepeatPickerViewModel>(sealedActivity) {
+
+    override val viewModelClass = RepeatPickerViewModel::class.java
+    override fun createViewModel() = RepeatPickerViewModel()
+
+    @Composable
+    override fun Content() {
+        DrippinScaffold {
+            LightTopBar(center = LightTopBarCenter.Text("Repeat"))
+            DrippinScrollView(Modifier.weight(1f)) {
+                Repeat.entries.forEach { option ->
+                    LightText(
+                        text = option.label,
+                        variant = LightTextVariant.Heading,
+                        underline = option == current,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .lightClickable { goBack(option) }
+                            .padding(vertical = 0.6f.gridUnitsAsDp()),
+                    )
+                }
+            }
+            LightBottomBar(
+                items = listOf(LightBarButton.LightIcon(icon = LightIcons.CLOSE, contentDescription = "Cancel", onClick = { goBack(null) })),
+            )
+        }
+    }
+}

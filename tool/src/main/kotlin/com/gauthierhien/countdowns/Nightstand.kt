@@ -53,7 +53,7 @@ class NightstandScreen(sealedActivity: SealedLightActivity, private val countdow
     override fun Content() {
         val items by viewModel.store.countdowns.collectAsState()
         val now = rememberMinuteClock()
-        val countdown = items.firstOrNull { it.id == countdownId }
+        val countdown = items.firstOrNull { it.id == countdownId }?.asOf(now)
         var showBack by remember { mutableStateOf(false) }
         LaunchedEffect(showBack) {
             if (showBack) {

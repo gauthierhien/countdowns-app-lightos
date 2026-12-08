@@ -48,7 +48,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class DetailViewModel(val store: CountdownStore) : LightViewModel<Unit>() {
-    private val _selectedId = MutableStateFlow(CountdownOrdering.next(store.countdowns.value, LocalDateTime.now())?.id)
+    private val _selectedId = MutableStateFlow(LocalDateTime.now().let { CountdownOrdering.next(store.countdowns.value.asOf(it), it)?.id })
     val selectedId: StateFlow<String?> = _selectedId.asStateFlow()
 
     fun select(id: String?) {
@@ -104,9 +104,11 @@ class DetailScreen(sealedActivity: SealedLightActivity) :
 
     @Composable
     override fun Content() {
-        val items by viewModel.store.countdowns.collectAsState()
+        val stored by viewModel.store.countdowns.collectAsState()
         viewModel.selectedId.collectAsState().value
         val now = rememberMinuteClock()
+        androidx.compose.runtime.LaunchedEffect(now) { viewModel.store.sweep(now) }
+        val items = stored.asOf(now)
         val current = viewModel.current(items, now)
 
         DrippinScaffold {
