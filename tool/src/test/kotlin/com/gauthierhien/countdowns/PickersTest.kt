@@ -24,19 +24,22 @@ class PickersTest {
     }
 
     @Test
-    fun `keypad builds a time and ignores impossible digits`() {
+    fun `keypad fills from the right like Calendar`() {
         var e = TimeEntry()
-        listOf(9, 2, 4, 3, 7, 0, 0).forEach { e = e.type(it) } // 9 ignored, 4 after 2 ignored, 7 as minutes tens ignored
-        assertEquals(LocalTime.of(23, 0), e.time)
-        assertEquals("23" to "00", e.slots())
+        assertEquals(":", e.display())
+        e = e.type(1); assertEquals(":1", e.display()); assertNull(e.time)
+        e = e.type(2); assertEquals(":12", e.display()); assertNull(e.time)
+        e = e.type(5); assertEquals("1:25", e.display()); assertEquals(LocalTime.of(1, 25), e.time)
+        e = e.type(6); assertEquals("12:56", e.display()); assertEquals(LocalTime.of(12, 56), e.time)
+        assertEquals("1256", e.type(7).digits)
+        assertEquals("1:25", e.erase().display())
     }
 
     @Test
-    fun `erase and incomplete entry`() {
-        val e = TimeEntry().type(0).type(9).type(3)
-        assertNull(e.time)
-        assertEquals("09" to "3 ", e.slots())
-        assertEquals("09", e.erase().digits)
+    fun `invalid times cannot be saved`() {
+        assertNull(TimeEntry("2500").time)
+        assertNull(TimeEntry("975").time)
+        assertEquals("", TimeEntry().type(0).digits)
     }
 }
 
