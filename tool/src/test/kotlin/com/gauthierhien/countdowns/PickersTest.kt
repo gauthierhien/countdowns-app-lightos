@@ -39,7 +39,13 @@ class PickersTest {
     fun `invalid times cannot be saved`() {
         assertNull(TimeEntry("2500").time)
         assertNull(TimeEntry("975").time)
-        assertEquals("", TimeEntry().type(0).digits)
+    }
+
+    @Test
+    fun `entry can start with a zero`() {
+        val e = TimeEntry().type(0).type(9).type(3).type(0)
+        assertEquals("09:30", e.display())
+        assertEquals(java.time.LocalTime.of(9, 30), e.time)
     }
 }
 
