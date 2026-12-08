@@ -92,6 +92,32 @@ object RemainingFormatter {
         }
     }
 
+    /**
+     * The two largest units left, like the iPhone list: "01 month 03 weeks", "15 hours 58 minutes".
+     * All-day countdowns stop at days. An empty list means today (all day) or now.
+     */
+    fun twoUnits(countdown: Countdown, now: LocalDateTime): List<Pair<String, String>> {
+        val target = if (countdown.allDay) countdown.localDateTime.toLocalDate().atStartOfDay() else countdown.localDateTime
+        val start = if (countdown.allDay) now.toLocalDate().atStartOfDay() else now.truncatedTo(ChronoUnit.MINUTES)
+        var a = minOf(start, target)
+        val b = maxOf(start, target)
+        val units = listOf(
+            ChronoUnit.YEARS to ("year" to "years"),
+            ChronoUnit.MONTHS to ("month" to "months"),
+            ChronoUnit.WEEKS to ("week" to "weeks"),
+            ChronoUnit.DAYS to ("day" to "days"),
+            ChronoUnit.HOURS to ("hour" to "hours"),
+            ChronoUnit.MINUTES to ("minute" to "minutes"),
+        ).let { if (countdown.allDay) it.take(4) else it }
+        val parts = units.map { (unit, names) ->
+            val n = unit.between(a, b)
+            a = a.plus(n, unit)
+            "%02d".format(n) to plural(n, names.first, names.second)
+        }
+        val first = parts.indexOfFirst { it.first != "00" }
+        return if (first < 0) emptyList() else parts.drop(first).take(2)
+    }
+
     private val dateFormat = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.ENGLISH)
     private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 

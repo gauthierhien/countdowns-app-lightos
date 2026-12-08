@@ -20,6 +20,10 @@ import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import java.time.LocalDateTime
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.Alignment
 
 class ListViewModel(val store: CountdownStore) : LightViewModel<String?>()
 
@@ -73,19 +77,30 @@ class ListScreen(sealedActivity: SealedLightActivity) :
 
     @Composable
     private fun Row(countdown: Countdown, now: LocalDateTime) {
-        val remaining = RemainingFormatter.remaining(countdown, now)
-        Column(
+        val units = RemainingFormatter.twoUnits(countdown, now)
+        androidx.compose.foundation.layout.Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .lightClickable { goBack(countdown.id) }
                 .padding(vertical = 0.75f.gridUnitsAsDp()),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            LightText(text = countdown.title, variant = LightTextVariant.Copy, maxLines = 1)
-            LightText(
-                text = listOf(remaining.value, remaining.unit).filter { it.isNotEmpty() }.joinToString(" "),
-                variant = LightTextVariant.Detail,
-                lighten = true,
-            )
+            Column(Modifier.weight(1f)) {
+                LightText(text = countdown.title, variant = LightTextVariant.Copy, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                LightText(text = RemainingFormatter.date(countdown.localDateTime.toLocalDate()), variant = LightTextVariant.Fine, lighten = true)
+            }
+            if (units.isEmpty()) {
+                LightText(text = if (countdown.allDay) "Today" else "Now", variant = LightTextVariant.Copy)
+            }
+            units.forEach { (value, unit) ->
+                Column(
+                    modifier = Modifier.width(4.5f.gridUnitsAsDp()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    LightText(text = value, variant = LightTextVariant.Heading, monospace = true, align = TextAlign.Center)
+                    LightText(text = unit, variant = LightTextVariant.Fine, align = TextAlign.Center)
+                }
+            }
         }
     }
 }

@@ -31,9 +31,12 @@ import com.thelightphone.sdk.ui.lightClickable
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+private val TIME = DateTimeFormatter.ofPattern("H:mm")
 
 class EditViewModel(private val store: CountdownStore, id: String?) : LightViewModel<String?>() {
     private val existing = store.find(id)
@@ -54,6 +57,11 @@ class EditViewModel(private val store: CountdownStore, id: String?) : LightViewM
 
     fun update(transform: (Draft) -> Draft) {
         _draft.value = transform(_draft.value)
+    }
+
+    /** Like Calendar, a timed countdown starts at 9:00 unless it already had a time. */
+    fun toggleAllDay() = update {
+        if (it.allDay && it.time == LocalTime.MIDNIGHT) it.copy(allDay = false, time = LocalTime.of(9, 0)) else it.copy(allDay = !it.allDay)
     }
 
     fun askDelete(ask: Boolean) {
@@ -78,9 +86,7 @@ class EditViewModel(private val store: CountdownStore, id: String?) : LightViewM
 
 /**
  * Create or edit a countdown. Returns the saved id, or null when cancelled or deleted.
- *
- * TODO(GAU-535): the date and time fields are typed for now; they get a picker modelled on the
- * LightOS Calendar tool once its screenshots are in.
+ * Laid out like the LightOS Calendar "Add Event" form; date and time open Calendar-style pickers.
  */
 class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: String?) :
     LightScreen<String?, EditViewModel>(sealedActivity) {
@@ -99,16 +105,7 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
                 return@DrippinScaffold
             }
 
-            LightTopBar(
-                leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack(null) }),
-                center = LightTopBarCenter.Text(if (viewModel.isNew) "New countdown" else "Edit countdown"),
-                rightButton = LightBarButton.Text(
-                    text = "SAVE",
-                    enabled = draft.title.isNotBlank(),
-                    onClick = { viewModel.save()?.let { goBack(it) } },
-                ),
-                modifier = Modifier.padding(bottom = 1f.gridUnitsAsDp()),
-            )
+            LightTopBar(center = LightTopBarCenter.Text(if (viewModel.isNew) "Add Countdown" else "Edit Countdown"))
 
             LightScrollView(
                 modifier = Modifier
@@ -116,11 +113,11 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
                     .fillMaxWidth()
                     .padding(horizontal = 1f.gridUnitsAsDp()),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(1.5f.gridUnitsAsDp())) {
+                Column(verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp())) {
                     LightTextField(
-                        label = "Title",
+                        label = "",
                         value = draft.title,
-                        placeholder = "What are you waiting for?",
+                        placeholder = "Untitled Countdown",
                         onClick = {
                             editText(title = "Title", text = draft.title, singleLine = true) { result ->
                                 if (result is LightTextEditResult.Submitted) viewModel.update { it.copy(title = result.text) }
@@ -128,54 +125,62 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
                         },
                     )
                     LightTextField(
-                        label = "Date",
-                        value = RemainingFormatter.date(draft.date),
-                        placeholder = "YYYY-MM-DD",
+                        label = "Date:",
+                        value = draft.date.toString(),
+                        placeholder = "",
                         onClick = {
-                            editText(title = "Date (YYYY-MM-DD)", text = draft.date.toString(), singleLine = true) { result ->
-                                if (result is LightTextEditResult.Submitted) {
-                                    runCatching { LocalDate.parse(result.text.trim()) }
-                                        .onSuccess { date -> viewModel.update { it.copy(date = date) } }
-                                }
+                            navigateTo({ DatePickerScreen(it, draft.date) }) { date ->
+                                if (date != null) viewModel.update { it.copy(date = date) }
                             }
                         },
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .lightClickable { viewModel.update { it.copy(allDay = !it.allDay) } },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        LightText(text = "All day", variant = LightTextVariant.Copy)
-                        LightIcon(icon = if (draft.allDay) LightIcons.TOGGLE_STATE_ON else LightIcons.TOGGLE_STATE_OFF)
-                    }
                     if (!draft.allDay) {
                         LightTextField(
-                            label = "Time",
-                            value = RemainingFormatter.time(draft.date.atTime(draft.time)),
-                            placeholder = "HH:MM",
+                            label = "Time:",
+                            value = draft.time.format(TIME),
+                            placeholder = "",
+                            modifier = Modifier.fillMaxWidth(0.4f),
                             onClick = {
-                                editText(title = "Time (HH:MM)", text = draft.time.toString(), singleLine = true) { result ->
-                                    if (result is LightTextEditResult.Submitted) {
-                                        runCatching { LocalTime.parse(result.text.trim()) }
-                                            .onSuccess { time -> viewModel.update { it.copy(time = time) } }
-                                    }
+                                navigateTo({ TimePickerScreen(it, "Time") }) { time ->
+                                    if (time != null) viewModel.update { it.copy(time = time) }
                                 }
                             },
                         )
                     }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .lightClickable { viewModel.toggleAllDay() }
+                            .padding(vertical = 0.5f.gridUnitsAsDp()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp()),
+                    ) {
+                        LightIcon(icon = if (draft.allDay) LightIcons.TOGGLE_STATE_ON else LightIcons.TOGGLE_STATE_OFF)
+                        LightText(text = "All Day", variant = LightTextVariant.Heading)
+                    }
                     if (!viewModel.isNew) {
                         LightText(
-                            text = "DELETE",
-                            variant = LightTextVariant.Copy,
+                            text = "Delete",
+                            variant = LightTextVariant.Heading,
                             modifier = Modifier
                                 .lightClickable { viewModel.askDelete(true) }
-                                .padding(vertical = 0.75f.gridUnitsAsDp()),
+                                .padding(vertical = 0.5f.gridUnitsAsDp()),
                         )
                     }
                 }
             }
+
+            LightBottomBar(
+                items = listOf(
+                    null,
+                    LightBarButton.LightIcon(icon = LightIcons.CLOSE, contentDescription = "Cancel", onClick = { goBack(null) }),
+                    LightBarButton.Text(
+                        text = "SAVE",
+                        enabled = draft.title.isNotBlank(),
+                        onClick = { viewModel.save()?.let { goBack(it) } },
+                    ),
+                ),
+            )
         }
     }
 
