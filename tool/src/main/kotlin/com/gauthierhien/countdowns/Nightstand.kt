@@ -62,7 +62,7 @@ class NightstandScreen(sealedActivity: SealedLightActivity, private val countdow
             }
         }
 
-        DrippinScaffold {
+        CountdownsScaffold {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

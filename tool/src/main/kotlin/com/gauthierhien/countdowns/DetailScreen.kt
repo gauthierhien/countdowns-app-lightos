@@ -78,7 +78,7 @@ fun rememberMinuteClock(): LocalDateTime {
 }
 
 @Composable
-fun DrippinScaffold(content: @Composable ColumnScope.() -> Unit) {
+fun CountdownsScaffold(content: @Composable ColumnScope.() -> Unit) {
     val themeColors by LightThemeController.colors.collectAsState()
     LightTheme(colors = themeColors) {
         Column(
@@ -111,7 +111,7 @@ class DetailScreen(sealedActivity: SealedLightActivity) :
         val items = stored.asOf(now)
         val current = viewModel.current(items, now)
 
-        DrippinScaffold {
+        CountdownsScaffold {
             LightTopBar(
                 leftButton = if (items.isEmpty()) null else LightBarButton.LightIcon(icon = LightIcons.LIST, onClick = ::openList),
                 center = null,
@@ -309,7 +309,7 @@ private fun screenStyle(variant: LightTextVariant): TextStyle {
  * bar's grid unit so the LightOS scrollbar fits in it without touching the content.
  */
 @Composable
-fun DrippinScrollView(
+fun CountdownsScrollView(
     modifier: Modifier = Modifier,
     scrollState: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {

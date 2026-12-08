@@ -1,6 +1,6 @@
-# Drippin for LightOS
+# Countdowns for LightOS
 
-This repo is a clone of [lightphone/light-sdk](https://github.com/lightphone/light-sdk) (remote `upstream`). Drippin lives only in `tool/` (`com.gauthierhien.countdowns`); everything else is the SDK and should stay untouched so `git pull upstream main` keeps working.
+This repo is a clone of [lightphone/light-sdk](https://github.com/lightphone/light-sdk) (remote `upstream`). Countdowns lives only in `tool/` (`com.gauthierhien.countdowns`); everything else is the SDK and should stay untouched so `git pull upstream main` keeps working.
 
 ## Build and test (command line, no Android Studio)
 
