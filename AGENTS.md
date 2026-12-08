@@ -16,6 +16,8 @@ $ANDROID_HOME/emulator/emulator -avd LP3 -no-audio -no-snapshot-save &
 $ANDROID_HOME/platform-tools/adb install -r tool/build/outputs/apk/debug/tool-debug.apk
 ```
 
+Light Phone III (USB cable, developer mode on, Tool Manager open, keys from `device/` uploaded under Developer): `./gradlew :tool:assembleDebug && python3 tool/scripts/upload_tool.py http://lightphone-4422.local:54448 device/auth-key.txt`. `device/` is git-excluded; never commit the auth key.
+
 Shut the emulator down when done (`adb emu kill`): it counts as a heavy simulator on the Mac mini.
 
 ## Data
