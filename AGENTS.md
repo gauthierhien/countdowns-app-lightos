@@ -25,5 +25,5 @@ One JSON file, `files/shared/countdowns/countdowns.json`, written through `Light
 ## Rules
 
 - LightOS components first (`com.thelightphone.sdk.ui`), black and white, no images.
-- The date/time entry is a temporary typed field (GAU-535) until it is rebuilt after the LightOS Calendar picker.
+- Date and time use Calendar-style pickers (`Pickers.kt`, GAU-535): month grid, then a keypad filled HH then MM.
 - The repo stays private until submission to tools.thelightphone.com; publishing steps need Gauthier's OK.
