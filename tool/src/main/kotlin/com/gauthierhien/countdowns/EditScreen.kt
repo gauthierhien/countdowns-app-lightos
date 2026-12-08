@@ -43,13 +43,21 @@ class EditViewModel(private val store: CountdownStore, id: String?) : LightViewM
     private val existing = store.find(id)
     val isNew = existing == null
 
-    data class Draft(val title: String, val date: LocalDate, val time: LocalTime, val allDay: Boolean)
+    data class Draft(
+        val title: String,
+        val date: LocalDate,
+        val time: LocalTime,
+        val allDay: Boolean,
+        val repeat: Repeat,
+        val deleteWhenPast: Boolean,
+    )
 
     private val _draft = MutableStateFlow(
-        existing?.let { Draft(it.title, it.localDateTime.toLocalDate(), it.localDateTime.toLocalTime(), it.allDay) }
-            ?: LocalDateTime.now().plusDays(1).truncatedTo(ChronoUnit.HOURS).let {
-                Draft("", it.toLocalDate(), it.toLocalTime(), allDay = true)
-            }
+        existing?.let {
+            Draft(it.title, it.localDateTime.toLocalDate(), it.localDateTime.toLocalTime(), it.allDay, it.repeat, it.deleteWhenPast)
+        } ?: LocalDateTime.now().plusDays(1).truncatedTo(ChronoUnit.HOURS).let {
+            Draft("", it.toLocalDate(), it.toLocalTime(), allDay = true, repeat = Repeat.NEVER, deleteWhenPast = true)
+        }
     )
     val draft = _draft.asStateFlow()
 
@@ -75,7 +83,14 @@ class EditViewModel(private val store: CountdownStore, id: String?) : LightViewM
         if (d.title.isBlank()) return null
         val at = if (d.allDay) d.date.atStartOfDay() else d.date.atTime(d.time)
         val saved = (existing ?: Countdown.of(d.title.trim(), at, d.allDay))
-            .copy(title = d.title.trim(), dateTime = at.truncatedTo(ChronoUnit.MINUTES).toString(), allDay = d.allDay)
+            .copy(
+                title = d.title.trim(),
+                dateTime = at.truncatedTo(ChronoUnit.MINUTES).toString(),
+                allDay = d.allDay,
+                repeat = d.repeat,
+                // A repeating countdown never passes; like the iPhone app, the flag is cleared.
+                deleteWhenPast = d.deleteWhenPast && d.repeat == Repeat.NEVER,
+            )
         store.upsert(saved)
         return saved.id
     }
@@ -146,16 +161,22 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
                             },
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .lightClickable { viewModel.toggleAllDay() }
-                            .padding(vertical = 0.5f.gridUnitsAsDp()),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp()),
-                    ) {
-                        LightIcon(icon = if (draft.allDay) LightIcons.TOGGLE_STATE_ON else LightIcons.TOGGLE_STATE_OFF)
-                        LightText(text = "All Day", variant = LightTextVariant.Heading)
+                    ToggleRow("All Day", draft.allDay) { viewModel.toggleAllDay() }
+                    LightTextField(
+                        label = "Repeat:",
+                        value = draft.repeat.label,
+                        placeholder = "",
+                        underlineStyleOverrides = FULL_UNDERLINE,
+                        onClick = {
+                            navigateTo({ RepeatPickerScreen(it, draft.repeat) }) { repeat ->
+                                if (repeat != null) viewModel.update { it.copy(repeat = repeat) }
+                            }
+                        },
+                    )
+                    if (draft.repeat == Repeat.NEVER) {
+                        ToggleRow("Delete When Past", draft.deleteWhenPast) {
+                            viewModel.update { it.copy(deleteWhenPast = !it.deleteWhenPast) }
+                        }
                     }
                     if (!viewModel.isNew) {
                         LightText(
@@ -180,6 +201,21 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
                     ),
                 ),
             )
+        }
+    }
+
+    @Composable
+    private fun ToggleRow(label: String, on: Boolean, onToggle: () -> Unit) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .lightClickable { onToggle() }
+                .padding(vertical = 0.5f.gridUnitsAsDp()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp()),
+        ) {
+            LightIcon(icon = if (on) LightIcons.TOGGLE_STATE_ON else LightIcons.TOGGLE_STATE_OFF)
+            LightText(text = label, variant = LightTextVariant.Heading)
         }
     }
 

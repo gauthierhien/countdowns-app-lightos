@@ -60,3 +60,44 @@ class CountdownTest {
         assertEquals(Remaining("3", "days ago", null), RemainingFormatter.remaining(at(2026, 12, 5, allDay = true), now))
     }
 }
+
+class RepeatTest {
+    private fun at(s: String) = java.time.LocalDateTime.parse(s)
+
+    @org.junit.Test
+    fun `weekly repeat moves to the next occurrence`() {
+        val c = Countdown(title = "Yoga", dateTime = "2026-12-01T18:00", repeat = Repeat.WEEKLY)
+        org.junit.Assert.assertEquals(at("2026-12-15T18:00"), c.nextOccurrence(at("2026-12-08T18:01")))
+        org.junit.Assert.assertEquals(at("2026-12-08T18:00"), c.nextOccurrence(at("2026-12-08T17:00")))
+    }
+
+    @org.junit.Test
+    fun `monthly repeat on the 31st comes back to the 31st`() {
+        val c = Countdown(title = "Rent", dateTime = "2026-01-31T09:00", repeat = Repeat.MONTHLY)
+        org.junit.Assert.assertEquals(at("2026-02-28T09:00"), c.nextOccurrence(at("2026-02-10T00:00")))
+        org.junit.Assert.assertEquals(at("2026-03-31T09:00"), c.nextOccurrence(at("2026-03-01T00:00")))
+    }
+
+    @org.junit.Test
+    fun `all-day repeat counts today`() {
+        val c = Countdown(title = "Bin day", dateTime = "2026-12-01T00:00", allDay = true, repeat = Repeat.DAILY)
+        org.junit.Assert.assertEquals(at("2026-12-08T00:00"), c.nextOccurrence(at("2026-12-08T20:00")))
+    }
+
+    @org.junit.Test
+    fun `deletion waits a day and never applies to repeats`() {
+        val c = Countdown(title = "Dinner", dateTime = "2026-12-08T20:00", deleteWhenPast = true)
+        org.junit.Assert.assertFalse(c.isReadyForDeletion(at("2026-12-09T19:59")))
+        org.junit.Assert.assertTrue(c.isReadyForDeletion(at("2026-12-09T20:00")))
+        org.junit.Assert.assertFalse(c.copy(repeat = Repeat.DAILY).isReadyForDeletion(at("2027-01-01T00:00")))
+        org.junit.Assert.assertFalse(c.copy(deleteWhenPast = false).isReadyForDeletion(at("2027-01-01T00:00")))
+    }
+
+    @org.junit.Test
+    fun `older files read without the new fields`() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val c = json.decodeFromString<Countdown>("""{"id":"a","title":"Old","dateTime":"2026-12-25T00:00","allDay":true}""")
+        org.junit.Assert.assertEquals(Repeat.NEVER, c.repeat)
+        org.junit.Assert.assertFalse(c.deleteWhenPast)
+    }
+}

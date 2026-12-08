@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,8 +21,47 @@ data class Countdown(
     /** ISO local date-time, e.g. 2026-12-25T00:00 */
     val dateTime: String,
     val allDay: Boolean = false,
+    val repeat: Repeat = Repeat.NEVER,
+    /**
+     * Removes itself a day after it has passed. Off when absent from the file, so countdowns
+     * saved before this option existed never disappear by surprise; new ones start with it on.
+     * Ignored while the countdown repeats: a repeating countdown never passes.
+     */
+    val deleteWhenPast: Boolean = false,
 ) {
     val localDateTime: LocalDateTime get() = LocalDateTime.parse(dateTime)
+
+    /** The stored date, floored to midnight for an all-day countdown. */
+    private val anchor: LocalDateTime
+        get() = if (allDay) localDateTime.toLocalDate().atStartOfDay() else localDateTime
+
+    /**
+     * The first occurrence still to come (today counts for an all-day countdown). Same rule as
+     * the iPhone app: one jump measured from the stored date, never from the previous
+     * occurrence, so a monthly repeat on the 31st comes back to the 31st after a short month.
+     */
+    fun nextOccurrence(now: LocalDateTime): LocalDateTime {
+        val reference = if (allDay) now.toLocalDate().atStartOfDay() else now
+        val step = repeat.step ?: return anchor
+        if (!anchor.isBefore(reference)) return anchor
+        val (unit, period) = step
+        var count = unit.between(anchor, reference) / period * period
+        var next = anchor.plus(count, unit)
+        var guard = 0
+        while (next.isBefore(reference) && guard++ < 8) {
+            count += period
+            next = anchor.plus(count, unit)
+        }
+        return next
+    }
+
+    /** This countdown as it reads at [now]: a repeating one moved to its next occurrence. */
+    fun asOf(now: LocalDateTime): Countdown =
+        if (repeat == Repeat.NEVER) this else copy(dateTime = nextOccurrence(now).toString())
+
+    /** Passed for a full day, with "delete when past" on, like the iPhone app's grace period. */
+    fun isReadyForDeletion(now: LocalDateTime): Boolean =
+        deleteWhenPast && repeat == Repeat.NEVER && !anchor.plusDays(1).isAfter(now)
 
     companion object {
         fun of(title: String, at: LocalDateTime, allDay: Boolean) = Countdown(
@@ -31,6 +71,20 @@ data class Countdown(
         )
     }
 }
+
+/** How a countdown repeats. Serialized with the iPhone app's raw values. */
+@Serializable
+enum class Repeat(val label: String, val step: Pair<ChronoUnit, Long>?) {
+    @SerialName("never") NEVER("Never", null),
+    @SerialName("daily") DAILY("Every Day", ChronoUnit.DAYS to 1L),
+    @SerialName("weekly") WEEKLY("Every Week", ChronoUnit.WEEKS to 1L),
+    @SerialName("biweekly") BIWEEKLY("Every Two Weeks", ChronoUnit.WEEKS to 2L),
+    @SerialName("monthly") MONTHLY("Every Month", ChronoUnit.MONTHS to 1L),
+    @SerialName("yearly") YEARLY("Every Year", ChronoUnit.YEARS to 1L),
+}
+
+/** Every countdown as it reads at [now], repeating ones on their next occurrence. */
+fun List<Countdown>.asOf(now: LocalDateTime): List<Countdown> = map { it.asOf(now) }
 
 object CountdownOrdering {
     /** All countdowns, oldest first: the order the detail arrows walk through. */

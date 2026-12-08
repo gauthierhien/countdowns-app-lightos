@@ -29,6 +29,12 @@ class CountdownStore private constructor(private val fileShare: LightFileShare) 
 
     fun delete(id: String) = save(_countdowns.value.filterNot { it.id == id })
 
+    /** Removes the countdowns set to delete themselves once past. */
+    fun sweep(now: java.time.LocalDateTime) {
+        val kept = _countdowns.value.filterNot { it.isReadyForDeletion(now) }
+        if (kept.size != _countdowns.value.size) save(kept)
+    }
+
     /** Re-reads the file, e.g. after the Tool Manager replaced it. */
     fun reload() {
         _countdowns.value = load()

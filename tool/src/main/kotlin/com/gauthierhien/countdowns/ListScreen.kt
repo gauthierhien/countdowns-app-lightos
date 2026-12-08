@@ -52,8 +52,10 @@ class ListScreen(sealedActivity: SealedLightActivity) :
 
     @Composable
     override fun Content() {
-        val items by viewModel.store.countdowns.collectAsState()
+        val stored by viewModel.store.countdowns.collectAsState()
         val now = rememberMinuteClock()
+        LaunchedEffect(now) { viewModel.store.sweep(now) }
+        val items = stored.asOf(now)
         val upcoming = CountdownOrdering.upcoming(items, now)
         val past = CountdownOrdering.past(items, now).reversed() // oldest first
 
