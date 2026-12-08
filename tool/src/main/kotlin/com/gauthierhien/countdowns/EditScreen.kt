@@ -36,6 +36,7 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+private val FULL_UNDERLINE = com.thelightphone.sdk.ui.LightTextFieldUnderlineStyle(widthFraction = 1f)
 private val TIME = DateTimeFormatter.ofPattern("H:mm")
 
 class EditViewModel(private val store: CountdownStore, id: String?) : LightViewModel<String?>() {
@@ -107,17 +108,13 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
 
             LightTopBar(center = LightTopBarCenter.Text(if (viewModel.isNew) "Add Countdown" else "Edit Countdown"))
 
-            LightScrollView(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
-            ) {
+            DrippinScrollView(Modifier.weight(1f)) {
                 Column(verticalArrangement = Arrangement.spacedBy(1f.gridUnitsAsDp())) {
                     LightTextField(
                         label = "",
                         value = draft.title,
                         placeholder = "Untitled Countdown",
+                        underlineStyleOverrides = FULL_UNDERLINE,
                         onClick = {
                             editText(title = "Title", text = draft.title, singleLine = true) { result ->
                                 if (result is LightTextEditResult.Submitted) viewModel.update { it.copy(title = result.text) }
@@ -128,6 +125,7 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
                         label = "Date:",
                         value = draft.date.toString(),
                         placeholder = "",
+                        underlineStyleOverrides = FULL_UNDERLINE,
                         onClick = {
                             navigateTo({ DatePickerScreen(it, draft.date) }) { date ->
                                 if (date != null) viewModel.update { it.copy(date = date) }
@@ -140,6 +138,7 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
                             value = draft.time.format(TIME),
                             placeholder = "",
                             modifier = Modifier.fillMaxWidth(0.4f),
+                            underlineStyleOverrides = FULL_UNDERLINE,
                             onClick = {
                                 navigateTo({ TimePickerScreen(it, "Time") }) { time ->
                                     if (time != null) viewModel.update { it.copy(time = time) }

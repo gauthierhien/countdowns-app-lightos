@@ -49,31 +49,24 @@ object MonthGrid {
 }
 
 /**
- * Digits typed on the Calendar-style keypad, filled HH then MM.
- * Digits that cannot lead to a valid time are ignored.
+ * Digits typed on the Calendar-style keypad. Like Calendar, digits come in from the right
+ * (":1", ":12", "1:25", "12:56") and the time is valid from three digits on.
  */
 data class TimeEntry(val digits: String = "") {
-    val isComplete get() = digits.length == 4
-    val time: LocalTime? get() = if (isComplete) LocalTime.of(digits.take(2).toInt(), digits.drop(2).toInt()) else null
-
-    fun type(d: Int): TimeEntry {
-        if (isComplete || d !in 0..9) return this
-        val ok = when (digits.length) {
-            0 -> d <= 2
-            1 -> digits[0] != '2' || d <= 3
-            2 -> d <= 5
-            else -> true
+    val time: LocalTime?
+        get() {
+            if (digits.length < 3) return null
+            val h = digits.dropLast(2).toInt()
+            val m = digits.takeLast(2).toInt()
+            return if (h < 24 && m < 60) LocalTime.of(h, m) else null
         }
-        return if (ok) copy(digits = digits + d) else this
-    }
+
+    fun type(d: Int): TimeEntry =
+        if (digits.length >= 4 || d !in 0..9 || (digits.isEmpty() && d == 0)) this else copy(digits = digits + d)
 
     fun erase() = copy(digits = digits.dropLast(1))
 
-    /** "09:3_" style display, blanks for digits not typed yet. */
-    fun slots(): Pair<String, String> {
-        val padded = digits.padEnd(4, ' ')
-        return padded.take(2) to padded.drop(2)
-    }
+    fun display(): String = if (digits.length <= 2) ":$digits" else "${digits.dropLast(2)}:${digits.takeLast(2)}"
 }
 
 class DatePickerViewModel(selected: LocalDate) : LightViewModel<LocalDate?>() {
@@ -188,21 +181,16 @@ class TimePickerScreen(sealedActivity: SealedLightActivity, private val title: S
     @Composable
     override fun Content() {
         val entry by viewModel.entry.collectAsState()
-        val (hours, minutes) = entry.slots()
 
         DrippinScaffold {
             LightTopBar(center = LightTopBarCenter.Text(title))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 1f.gridUnitsAsDp()),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LightText(text = hours, variant = LightTextVariant.Heading, monospace = true, align = TextAlign.End, modifier = Modifier.weight(1f))
-                LightText(text = ":", variant = LightTextVariant.Heading, modifier = Modifier.padding(horizontal = 0.5f.gridUnitsAsDp()))
-                LightText(text = minutes, variant = LightTextVariant.Heading, monospace = true, modifier = Modifier.weight(1f))
-            }
+            LightText(
+                text = entry.display(),
+                variant = LightTextVariant.Title,
+                align = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             Column(
                 modifier = Modifier
@@ -211,37 +199,43 @@ class TimePickerScreen(sealedActivity: SealedLightActivity, private val title: S
                     .padding(horizontal = 3f.gridUnitsAsDp(), vertical = 0.5f.gridUnitsAsDp()),
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
-                listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9), listOf(null, 0, -1)).forEach { row ->
+                listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9), listOf(SAVE, 0, ERASE)).forEach { row ->
                     Row(Modifier.fillMaxWidth()) {
-                        row.forEach { key ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .then(
-                                        when (key) {
-                                            null -> Modifier
-                                            -1 -> Modifier.lightClickable {
-                                                if (entry.digits.isEmpty()) goBack(null) else viewModel.erase()
-                                            }
-                                            else -> Modifier.lightClickable {
-                                                viewModel.type(key)
-                                                viewModel.entry.value.time?.let { goBack(it) }
-                                            }
-                                        },
-                                    )
-                                    .padding(vertical = 0.5f.gridUnitsAsDp()),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                when (key) {
-                                    null -> Unit
-                                    -1 -> LightIcon(icon = LightIcons.CLOSE, contentDescription = if (entry.digits.isEmpty()) "Close" else "Erase")
-                                    else -> LightText(text = key.toString(), variant = LightTextVariant.Heading, align = TextAlign.Center)
-                                }
-                            }
-                        }
+                        row.forEach { key -> Key(key, entry) }
                     }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun androidx.compose.foundation.layout.RowScope.Key(key: Int, entry: TimeEntry) {
+        val time = entry.time
+        val onClick: (() -> Unit)? = when {
+            key == SAVE -> time?.let { { goBack(it) } }
+            key == ERASE -> if (entry.digits.isEmpty()) ({ goBack(null) }) else ({ viewModel.erase() })
+            else -> ({ viewModel.type(key) })
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .then(if (onClick != null) Modifier.lightClickable(onClick = onClick) else Modifier)
+                .padding(vertical = 0.5f.gridUnitsAsDp()),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (key) {
+                SAVE -> if (time != null) LightText(text = "SAVE", variant = LightTextVariant.Button, align = TextAlign.Center)
+                ERASE -> LightIcon(
+                    icon = if (entry.digits.isEmpty()) LightIcons.CLOSE else LightIcons.BACK,
+                    contentDescription = if (entry.digits.isEmpty()) "Close" else "Erase",
+                )
+                else -> LightText(text = key.toString(), variant = LightTextVariant.Heading, align = TextAlign.Center)
+            }
+        }
+    }
+
+    private companion object {
+        const val SAVE = -2
+        const val ERASE = -1
     }
 }

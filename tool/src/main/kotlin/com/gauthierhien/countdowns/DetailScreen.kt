@@ -100,7 +100,7 @@ class DetailScreen(sealedActivity: SealedLightActivity) :
 
         DrippinScaffold {
             LightTopBar(
-                leftButton = LightBarButton.LightIcon(icon = LightIcons.LIST, onClick = ::openList),
+                leftButton = if (items.isEmpty()) null else LightBarButton.LightIcon(icon = LightIcons.LIST, onClick = ::openList),
                 center = null,
                 rightButton = current?.let {
                     LightBarButton.LightIcon(icon = LightIcons.PENCIL, onClick = { openEditor(it.id) })
@@ -156,18 +156,19 @@ class DetailScreen(sealedActivity: SealedLightActivity) :
 
 @Composable
 private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
-    val remaining = RemainingFormatter.remaining(countdown, now)
+    val units = RemainingFormatter.twoUnits(countdown, now)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(0.5f.gridUnitsAsDp()),
     ) {
         LightText(text = countdown.title, variant = LightTextVariant.Heading, align = TextAlign.Center)
-        LightText(text = remaining.value, variant = LightTextVariant.Title, align = TextAlign.Center, monospace = true)
-        if (remaining.unit.isNotEmpty()) {
-            LightText(text = remaining.unit, variant = LightTextVariant.Subheading, align = TextAlign.Center)
+        if (units.isEmpty()) {
+            LightText(text = if (countdown.allDay) "Today" else "Now", variant = LightTextVariant.Title, align = TextAlign.Center)
+        } else {
+            UnitPairs(units, LightTextVariant.Title, LightTextVariant.Subheading, gap = 2f)
         }
-        remaining.detail?.let {
-            LightText(text = it, variant = LightTextVariant.Detail, lighten = true, align = TextAlign.Center)
+        if (units.isNotEmpty() && CountdownOrdering.isPast(countdown, now)) {
+            LightText(text = "ago", variant = LightTextVariant.Subheading, lighten = true, align = TextAlign.Center)
         }
         LightText(
             text = RemainingFormatter.when_(countdown),
@@ -176,5 +177,29 @@ private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
             align = TextAlign.Center,
             modifier = Modifier.padding(top = 1f.gridUnitsAsDp()),
         )
+    }
+}
+
+/** Two value/unit columns, as in the iPhone list ("02 weeks 03 days"). */
+@Composable
+fun UnitPairs(units: List<Pair<String, String>>, valueVariant: LightTextVariant, unitVariant: LightTextVariant, gap: Float) {
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(gap.gridUnitsAsDp())) {
+        units.forEach { (value, unit) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                LightText(text = value, variant = valueVariant, monospace = true, align = TextAlign.Center)
+                LightText(text = unit, variant = unitVariant, align = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** Scroll view with the same margin left and right: the scrollbar sits in the right margin. */
+@Composable
+fun DrippinScrollView(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    com.thelightphone.sdk.ui.LightScrollView(
+        modifier = modifier.fillMaxWidth().padding(start = 1f.gridUnitsAsDp()),
+        scrollBarPosition = com.thelightphone.sdk.ui.LightScrollBarPosition.Inside,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(end = 1f.gridUnitsAsDp()), content = content)
     }
 }

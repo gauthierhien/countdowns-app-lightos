@@ -43,7 +43,6 @@ class ListScreen(sealedActivity: SealedLightActivity) :
 
         DrippinScaffold {
             LightTopBar(
-                leftButton = LightBarButton.LightIcon(icon = LightIcons.BACK, onClick = { goBack(null) }),
                 center = LightTopBarCenter.Text("Countdowns"),
                 rightButton = LightBarButton.LightIcon(
                     icon = LightIcons.ADD,
@@ -52,12 +51,7 @@ class ListScreen(sealedActivity: SealedLightActivity) :
                 modifier = Modifier.padding(bottom = 1f.gridUnitsAsDp()),
             )
 
-            LightScrollView(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 1f.gridUnitsAsDp()),
-            ) {
+            DrippinScrollView(Modifier.weight(1f)) {
                 if (items.isEmpty()) {
                     LightText(text = "No countdowns yet", variant = LightTextVariant.Copy, lighten = true)
                 }
@@ -92,15 +86,7 @@ class ListScreen(sealedActivity: SealedLightActivity) :
             if (units.isEmpty()) {
                 LightText(text = if (countdown.allDay) "Today" else "Now", variant = LightTextVariant.Copy)
             }
-            units.forEach { (value, unit) ->
-                Column(
-                    modifier = Modifier.width(4.5f.gridUnitsAsDp()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    LightText(text = value, variant = LightTextVariant.Heading, monospace = true, align = TextAlign.Center)
-                    LightText(text = unit, variant = LightTextVariant.Fine, align = TextAlign.Center)
-                }
-            }
+            UnitPairs(units, LightTextVariant.Heading, LightTextVariant.Fine, gap = 1f)
         }
     }
 }
