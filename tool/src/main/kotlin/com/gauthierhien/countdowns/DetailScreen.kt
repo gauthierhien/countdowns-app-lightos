@@ -31,6 +31,7 @@ import com.thelightphone.sdk.ui.LightTopBar
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import java.time.LocalDateTime
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,12 +71,16 @@ fun rememberMinuteClock(): LocalDateTime {
 fun DrippinScaffold(content: @Composable ColumnScope.() -> Unit) {
     val themeColors by LightThemeController.colors.collectAsState()
     LightTheme(colors = themeColors) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(LightThemeTokens.colors.background),
-            content = content,
-        )
+        if (isSideways()) {
+            Nightstand()
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LightThemeTokens.colors.background),
+                content = content,
+            )
+        }
     }
 }
 
@@ -165,7 +170,7 @@ private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
         if (units.isEmpty()) {
             LightText(text = if (countdown.allDay) "Today" else "Now", variant = LightTextVariant.Title, align = TextAlign.Center)
         } else {
-            UnitPairs(units, LightTextVariant.Title, LightTextVariant.Subheading, gap = 2f)
+            UnitPairs(units, 115f, LightTextVariant.Subheading, gap = 2f, alignment = Alignment.CenterHorizontally)
         }
         if (units.isNotEmpty() && CountdownOrdering.isPast(countdown, now)) {
             LightText(text = "ago", variant = LightTextVariant.Subheading, lighten = true, align = TextAlign.Center)
@@ -180,14 +185,20 @@ private fun CountdownBody(countdown: Countdown, now: LocalDateTime) {
     }
 }
 
-/** Two value/unit columns, as in the iPhone list ("02 weeks 03 days"). */
+/** Two value/unit columns, as in the iPhone list ("02 weeks 03 days"), each aligned to its end. */
 @Composable
-fun UnitPairs(units: List<Pair<String, String>>, valueVariant: LightTextVariant, unitVariant: LightTextVariant, gap: Float) {
+fun UnitPairs(
+    units: List<Pair<String, String>>,
+    valueSp: Float,
+    unitVariant: LightTextVariant,
+    gap: Float,
+    alignment: Alignment.Horizontal = Alignment.End,
+) {
     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(gap.gridUnitsAsDp())) {
         units.forEach { (value, unit) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                LightText(text = value, variant = valueVariant, monospace = true, align = TextAlign.Center)
-                LightText(text = unit, variant = unitVariant, align = TextAlign.Center)
+            Column(horizontalAlignment = alignment) {
+                BigNumber(value, valueSp, align = TextAlign.End)
+                LightText(text = unit, variant = unitVariant, align = TextAlign.End)
             }
         }
     }
@@ -201,5 +212,17 @@ fun DrippinScrollView(modifier: Modifier = Modifier, content: @Composable androi
         scrollBarPosition = com.thelightphone.sdk.ui.LightScrollBarPosition.Inside,
     ) {
         Column(Modifier.fillMaxWidth().padding(end = 1f.gridUnitsAsDp()), content = content)
+    }
+}
+
+/** Title-style figures (LightOS light weight) at any size, through a local typography override. */
+@Composable
+fun BigNumber(text: String, sizeSp: Float, align: TextAlign = TextAlign.Center) {
+    val typography = LightThemeTokens.typography
+    val scaled = typography.copy(
+        title = typography.title.copy(fontSize = sizeSp.sp, lineHeight = (sizeSp * 1.1f).sp),
+    )
+    LightTheme(colors = LightThemeTokens.colors, typography = scaled) {
+        LightText(text = text, variant = LightTextVariant.Title, monospace = true, align = align, maxLines = 1)
     }
 }
