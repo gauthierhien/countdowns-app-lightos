@@ -33,6 +33,9 @@ import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import java.time.LocalDateTime
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -115,10 +118,28 @@ class DetailScreen(sealedActivity: SealedLightActivity) :
                 },
             )
 
+            val swipeThreshold = SWIPE_THRESHOLD_UNITS.gridUnitsAsDp()
+            val previous = current?.let { viewModel.neighbour(items, it, -1) }
+            val next = current?.let { viewModel.neighbour(items, it, +1) }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    // Swipe left for the next countdown, right for the previous one.
+                    .pointerInput(previous?.id, next?.id) {
+                        var dragged = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragged = 0f },
+                            onHorizontalDrag = { _, amount -> dragged += amount },
+                            onDragEnd = {
+                                val threshold = swipeThreshold.toPx()
+                                when {
+                                    dragged < -threshold && next != null -> viewModel.select(next.id)
+                                    dragged > threshold && previous != null -> viewModel.select(previous.id)
+                                }
+                            },
+                        )
+                    }
                     .padding(horizontal = 1f.gridUnitsAsDp()),
                 contentAlignment = Alignment.Center,
             ) {
@@ -139,8 +160,6 @@ class DetailScreen(sealedActivity: SealedLightActivity) :
                     items = listOf(LightBarButton.LightIcon(icon = LightIcons.ADD, onClick = { openEditor(null) })),
                 )
             } else {
-                val previous = viewModel.neighbour(items, current, -1)
-                val next = viewModel.neighbour(items, current, +1)
                 LightBottomBar(
                     items = listOf(
                         LightBarButton.LightIcon(
@@ -217,9 +236,10 @@ fun fittedFigureSize(values: List<String>, widthPx: Float, heightPx: Float): Flo
     if (values.isEmpty()) return 115f
     val em = values.sumOf { measurer.measure(it, style).size.width.toDouble() }.toFloat() / (100f * pxPerUnit) +
         (values.size - 1) * FIGURE_GAP_EM
-    return minOf(widthPx * 0.92f / em, heightPx / 1.1f) / pxPerUnit
+    return minOf(widthPx * 0.72f / em, heightPx / 1.1f) / pxPerUnit
 }
 
+private const val SWIPE_THRESHOLD_UNITS = 2f
 private const val FIGURE_GAP_EM = 0.3f
 private const val DETAIL_FIGURE_HEIGHT_SHARE = 0.45f
 
@@ -296,11 +316,16 @@ fun DrippinScrollView(
         scrollBarPosition = com.thelightphone.sdk.ui.LightScrollBarPosition.Inside,
         scrollState = scrollState,
     ) {
-        Column(Modifier.fillMaxWidth().padding(end = SCROLL_MARGIN_UNITS.gridUnitsAsDp()), content = content)
+        // When the scrollbar shows, keep the same margin between it and the content.
+        val end = if (scrollState.maxValue > 0) (SCROLLBAR_CENTER_UNITS + SCROLL_MARGIN_UNITS).gridUnitsAsDp() + SCROLLBAR_THUMB_HALF
+        else SCROLL_MARGIN_UNITS.gridUnitsAsDp()
+        Column(Modifier.fillMaxWidth().padding(end = end), content = content)
     }
 }
 
 private const val SCROLL_MARGIN_UNITS = 1.3f
+private const val SCROLLBAR_CENTER_UNITS = 1f // LightOS draws the thumb centred in a 2-unit track
+private val SCROLLBAR_THUMB_HALF = 2.5.dp
 
 /** Title-style figures (LightOS light weight) at any size, through a local typography override. */
 @Composable
