@@ -55,6 +55,9 @@ class CountdownStore private constructor(private val fileShare: LightFileShare) 
 
         @Volatile private var instance: CountdownStore? = null
 
+        /** The store once a screen has opened it; used by the nightstand view. */
+        fun current(): CountdownStore? = instance
+
         fun get(fileShare: LightFileShare): CountdownStore =
             instance ?: synchronized(this) { instance ?: CountdownStore(fileShare).also { instance = it } }
     }
