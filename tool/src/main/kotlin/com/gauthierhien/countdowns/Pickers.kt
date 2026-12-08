@@ -62,7 +62,7 @@ data class TimeEntry(val digits: String = "") {
         }
 
     fun type(d: Int): TimeEntry =
-        if (digits.length >= 4 || d !in 0..9 || (digits.isEmpty() && d == 0)) this else copy(digits = digits + d)
+        if (digits.length >= 4 || d !in 0..9) this else copy(digits = digits + d)
 
     fun erase() = copy(digits = digits.dropLast(1))
 

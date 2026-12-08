@@ -198,15 +198,15 @@ class EditScreen(sealedActivity: SealedLightActivity, private val countdownId: S
             }
             LightBottomBar(
                 items = listOf(
-                    LightBarButton.LightIcon(icon = LightIcons.CLOSE, contentDescription = "Keep", onClick = { viewModel.askDelete(false) }),
-                    LightBarButton.LightIcon(
-                        icon = LightIcons.TRASH,
-                        contentDescription = "Delete",
+                    LightBarButton.LightIcon(icon = LightIcons.CLOSE, contentDescription = "Cancel", onClick = { viewModel.askDelete(false) }),
+                    LightBarButton.Text(
+                        text = "CONFIRM",
                         onClick = {
                             viewModel.delete()
                             goBack(null)
                         },
                     ),
+                    null,
                 ),
             )
         }
