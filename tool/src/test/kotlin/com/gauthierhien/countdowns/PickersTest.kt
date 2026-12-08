@@ -65,3 +65,14 @@ class TwoUnitsTest {
     }
 }
 
+
+class NightstandSizeTest {
+    @Test
+    fun `figures fill the height for one unit and the width for two`() {
+        val one = NightstandSize.figures(413f, 360f, characters = 2, columns = 1)
+        val two = NightstandSize.figures(413f, 360f, characters = 4, columns = 2)
+        assertEquals(360f * 0.72f / 1.1f, one, 0.1f)
+        assert(two < one)
+        assert(4 * 0.56f * two + 0.3f * two <= 413f)
+    }
+}

@@ -193,36 +193,46 @@ fun UnitPairs(
     unitVariant: LightTextVariant,
     gap: Float,
     alignment: Alignment.Horizontal = Alignment.End,
+    lighten: Boolean = false,
 ) {
     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(gap.gridUnitsAsDp())) {
         units.forEach { (value, unit) ->
             Column(horizontalAlignment = alignment) {
-                BigNumber(value, valueSp, align = TextAlign.End)
-                LightText(text = unit, variant = unitVariant, align = TextAlign.End)
+                BigNumber(value, valueSp, align = TextAlign.End, lighten = lighten)
+                LightText(text = unit, variant = unitVariant, align = TextAlign.End, lighten = lighten)
             }
         }
     }
 }
 
-/** Scroll view with the same margin left and right: the scrollbar sits in the right margin. */
+/**
+ * Scroll view with the same margin left and right. The margin is a little wider than the top
+ * bar's grid unit so the LightOS scrollbar fits in it without touching the content.
+ */
 @Composable
-fun DrippinScrollView(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun DrippinScrollView(
+    modifier: Modifier = Modifier,
+    scrollState: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     com.thelightphone.sdk.ui.LightScrollView(
-        modifier = modifier.fillMaxWidth().padding(start = 1f.gridUnitsAsDp()),
+        modifier = modifier.fillMaxWidth().padding(start = SCROLL_MARGIN_UNITS.gridUnitsAsDp()),
         scrollBarPosition = com.thelightphone.sdk.ui.LightScrollBarPosition.Inside,
+        scrollState = scrollState,
     ) {
-        Column(Modifier.fillMaxWidth().padding(end = 1f.gridUnitsAsDp()), content = content)
+        Column(Modifier.fillMaxWidth().padding(end = SCROLL_MARGIN_UNITS.gridUnitsAsDp()), content = content)
     }
 }
 
+private const val SCROLL_MARGIN_UNITS = 1.3f
+
 /** Title-style figures (LightOS light weight) at any size, through a local typography override. */
 @Composable
-fun BigNumber(text: String, sizeSp: Float, align: TextAlign = TextAlign.Center) {
+fun BigNumber(text: String, sizeSp: Float, align: TextAlign = TextAlign.Center, lighten: Boolean = false) {
     val typography = LightThemeTokens.typography
     val scaled = typography.copy(
         title = typography.title.copy(fontSize = sizeSp.sp, lineHeight = (sizeSp * 1.1f).sp),
     )
     LightTheme(colors = LightThemeTokens.colors, typography = scaled) {
-        LightText(text = text, variant = LightTextVariant.Title, monospace = true, align = align, maxLines = 1)
+        LightText(text = text, variant = LightTextVariant.Title, monospace = true, align = align, maxLines = 1, lighten = lighten)
     }
 }

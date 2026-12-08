@@ -3,6 +3,7 @@ package com.gauthierhien.countdowns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.thelightphone.sdk.ui.LightText
 import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.LightThemeTokens
@@ -34,31 +36,30 @@ fun Nightstand() {
     val now = rememberMinuteClock()
     val next = CountdownOrdering.next(items, now)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(LightThemeTokens.colors.background),
         contentAlignment = Alignment.Center,
     ) {
-        Box {
-            if (next != null) {
-                val units = RemainingFormatter.twoUnits(next, now)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(0.5f.gridUnitsAsDp()),
-                    modifier = Modifier.padding(1f.gridUnitsAsDp()),
-                ) {
-                    LightText(text = next.title, variant = LightTextVariant.Heading, align = TextAlign.Center, maxLines = 1)
-                    if (units.isEmpty()) {
-                        BigNumber(if (next.allDay) "Today" else "Now", NIGHTSTAND_SP)
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(2f.gridUnitsAsDp())) {
-                            units.forEach { (value, unit) ->
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    BigNumber(value, NIGHTSTAND_SP)
-                                    LightText(text = unit, variant = LightTextVariant.Subheading, align = TextAlign.Center)
-                                }
-                            }
+        if (next == null) return@BoxWithConstraints
+        val units = RemainingFormatter.twoUnits(next, now)
+        val size = NightstandSize.figures(
+            widthDp = maxWidth.value,
+            heightDp = maxHeight.value,
+            characters = if (units.isEmpty()) 5 else units.size * 2,
+            columns = maxOf(units.size, 1),
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            BigNumber(next.title, size * TITLE_RATIO)
+            if (units.isEmpty()) {
+                BigNumber(if (next.allDay) "Today" else "Now", size)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy((size * GAP_RATIO).dp)) {
+                    units.forEach { (value, unit) ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            BigNumber(value, size)
+                            BigNumber(unit, size * UNIT_RATIO)
                         }
                     }
                 }
@@ -67,4 +68,18 @@ fun Nightstand() {
     }
 }
 
-private const val NIGHTSTAND_SP = 170f
+/** Figure size that fills the landscape screen without overflowing, kept pure for tests. */
+object NightstandSize {
+    private const val DIGIT_WIDTH_EM = 0.56f // light figures, tabular
+    private const val HEIGHT_SHARE = 0.72f // figures; title and units take the rest
+
+    fun figures(widthDp: Float, heightDp: Float, characters: Int, columns: Int): Float {
+        val byWidth = widthDp * 0.92f / (characters * DIGIT_WIDTH_EM + (columns - 1) * GAP_RATIO)
+        val byHeight = heightDp * HEIGHT_SHARE / 1.1f
+        return minOf(byWidth, byHeight)
+    }
+}
+
+private const val TITLE_RATIO = 0.22f
+private const val UNIT_RATIO = 0.2f
+private const val GAP_RATIO = 0.3f

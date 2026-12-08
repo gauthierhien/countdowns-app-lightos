@@ -20,6 +20,22 @@ import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 import java.time.LocalDateTime
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,7 +55,7 @@ class ListScreen(sealedActivity: SealedLightActivity) :
         val items by viewModel.store.countdowns.collectAsState()
         val now = rememberMinuteClock()
         val upcoming = CountdownOrdering.upcoming(items, now)
-        val past = CountdownOrdering.past(items, now)
+        val past = CountdownOrdering.past(items, now).reversed() // oldest first
 
         DrippinScaffold {
             LightTopBar(
@@ -51,29 +67,57 @@ class ListScreen(sealedActivity: SealedLightActivity) :
                 modifier = Modifier.padding(bottom = 1f.gridUnitsAsDp()),
             )
 
-            DrippinScrollView(Modifier.weight(1f)) {
+            // Timeline: past countdowns sit above, out of view, and the list opens with the next
+            // one at the top. The upcoming block reports where it was laid out and the view scrolls
+            // there once, before anything is shown. When the upcoming block is shorter than the
+            // view, space below it lets the next countdown still reach the top.
+            val scrollState = rememberScrollState()
+            var upcomingTop by remember { mutableStateOf<Int?>(null) }
+            var upcomingHeight by remember { mutableIntStateOf(0) }
+            var viewportHeight by remember { mutableIntStateOf(0) }
+            var placed by remember { mutableStateOf(false) }
+            LaunchedEffect(upcomingTop, viewportHeight) {
+                val y = upcomingTop ?: return@LaunchedEffect
+                if (!placed && viewportHeight > 0) {
+                    // The space below the upcoming block is laid out one pass after the sizes are
+                    // known: wait until the view can scroll that far, so the jump is not clamped.
+                    withTimeoutOrNull(500) { snapshotFlow { scrollState.maxValue }.first { it >= y } }
+                    scrollState.scrollTo(y)
+                    placed = true
+                }
+            }
+            val density = LocalDensity.current
+
+            DrippinScrollView(
+                modifier = Modifier
+                    .weight(1f)
+                    .onSizeChanged { viewportHeight = it.height }
+                    .graphicsLayer { alpha = if (placed || past.isEmpty()) 1f else 0f },
+                scrollState = scrollState,
+            ) {
                 if (items.isEmpty()) {
                     LightText(text = "No countdowns yet", variant = LightTextVariant.Copy, lighten = true)
                 }
-                upcoming.forEach { Row(it, now) }
-                if (past.isNotEmpty()) {
-                    LightText(
-                        text = "PAST",
-                        variant = LightTextVariant.Fine,
-                        lighten = true,
-                        modifier = Modifier.padding(top = 1.5f.gridUnitsAsDp(), bottom = 0.5f.gridUnitsAsDp()),
-                    )
-                    past.forEach { Row(it, now) }
+                past.forEach { Row(it, now, isPast = true) }
+                Column(
+                    Modifier
+                        .onGloballyPositioned { upcomingTop = it.positionInParent().y.toInt() }
+                        .onSizeChanged { upcomingHeight = it.height },
+                ) {
+                    upcoming.forEach { Row(it, now, isPast = false) }
+                }
+                if (past.isNotEmpty() && upcoming.isNotEmpty()) {
+                    Spacer(Modifier.height(with(density) { (viewportHeight - upcomingHeight).coerceAtLeast(0).toDp() }))
                 }
             }
         }
     }
 
     @Composable
-    private fun Row(countdown: Countdown, now: LocalDateTime) {
+    private fun Row(countdown: Countdown, now: LocalDateTime, isPast: Boolean, modifier: Modifier = Modifier) {
         val units = RemainingFormatter.twoUnits(countdown, now)
         androidx.compose.foundation.layout.Row(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .lightClickable { goBack(countdown.id) }
                 .padding(vertical = 0.75f.gridUnitsAsDp()),
@@ -86,7 +130,7 @@ class ListScreen(sealedActivity: SealedLightActivity) :
             if (units.isEmpty()) {
                 LightText(text = if (countdown.allDay) "Today" else "Now", variant = LightTextVariant.Copy)
             }
-            UnitPairs(units, LIST_VALUE_SP, LightTextVariant.Fine, gap = 1f)
+            UnitPairs(units, LIST_VALUE_SP, LightTextVariant.Fine, gap = 1f, lighten = isPast)
         }
     }
 }
