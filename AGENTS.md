@@ -2,6 +2,8 @@
 
 This repo is a clone of [lightphone/light-sdk](https://github.com/lightphone/light-sdk) (remote `upstream`). Countdowns lives only in `tool/` (`com.gauthierhien.countdowns`); everything else is the SDK and should stay untouched so `git pull upstream main` keeps working.
 
+`README.md` (with `screenshots/`) presents the tool and is ours: keep our version on upstream merges.
+
 ## Build and test (command line, no Android Studio)
 
 ```bash
